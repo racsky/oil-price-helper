@@ -172,14 +172,14 @@ input:focus{border-color:var(--brand)}
 
   <div class="card">
     <div class="card-t">调价窗口 <span class="hint">每 10 个工作日一次</span></div>
-    <div style="font-size:12px" id="workdayLabel">本轮第 6 / 10 个工作日</div>
+    <div style="font-size:12px" id="workdayLabel">计算中…</div>
     <div class="dots" id="dots"></div>
-    <div class="kv"><span>国际油价基准</span><b id="baseBrent">80.00 美元/桶</b></div>
+    <div class="kv"><span>国际油价基准</span><b id="baseBrent">未校准</b></div>
     <div class="kv"><span>当前布伦特</span><b id="nowBrent">-- 美元/桶</b></div>
     <div class="kv"><span>预计调价幅度</span><b id="chgTon">-- 元/吨</b></div>
     <div class="kv"><span>折算每升</span><b id="chgLiter">-- 元/升</b></div>
-    <div class="kv"><span>距调价窗口</span><b id="daysLeft">约 8 天 · 12月24日</b></div>
-    <div class="note">估算逻辑：用布伦特原油相对基准价的变化率推算，仅供决策参考。基准价可在「行情」页校准。</div>
+    <div class="kv"><span>距调价窗口</span><b id="daysLeft">计算中…</b></div>
+    <div class="note">估算逻辑：布伦特相对基准价的变化率 × 65 元/吨/1%，再按 1300 元/吨=1元/升折算。仅供决策参考；基准价未填时不给建议，去「行情」页校准。</div>
   </div>
 </section>
 
@@ -206,7 +206,10 @@ input:focus{border-color:var(--brand)}
     <div class="card-t">预测参数校准 <span class="hint">影响建议，不改历史</span></div>
     <div class="form-row"><label>上轮调价时的布伦特油价（美元/桶）</label><input type="number" id="fBase" step="0.01" min="0"></div>
     <button class="btn" id="saveBase">保存基准价</button>
-    <div class="note">填上一轮调价窗口当天的布伦特价格，预测会更贴近实际。不填则用默认值 80。</div>
+    <div class="note">填上一轮调价窗口当天的布伦特价格（可在新闻里查），预测才准确。当前国际油价见上方卡片。<b>未校准时不给加油建议，避免误导。</b></div>
+    <div class="form-row" style="margin-top:16px"><label>上轮调价日（用于推算本轮窗口）</label><input type="date" id="fAdjust"></div>
+    <button class="btn ghost" id="saveAdjust">校准调价日</button>
+    <div class="note">程序按「上轮调价日 + 10 个工作日」自动推算窗口并滚动。法定节假日会顺延，若与官方公布不符，在此填上次调价当天日期即可校准。当前推算：<b id="cyclePreview">--</b></div>
   </div>
 </section>
 
@@ -230,7 +233,7 @@ input:focus{border-color:var(--brand)}
     <div class="form-row"><label>加油日期</label><input type="date" id="fDate"></div>
     <div class="form-row" style="display:grid;grid-template-columns:1fr 1fr;gap:9px">
       <div><label>加油量 (L)</label><input type="number" id="fLiter" placeholder="例如 45" min="0" step="0.1"></div>
-      <div><label>单价 (元/L)</label><input type="number" id="fPrice" placeholder="例如 7.45" min="0" step="0.01"></div>
+      <div><label>单价 (元/L)</label><input type="number" id="fPrice" placeholder="例如 8.02" min="0" step="0.01"></div>
     </div>
     <div class="form-row"><label>油站品牌</label><select id="fBrand"></select></div>
     <label class="check"><input type="checkbox" id="fFollow"> 这笔是按加油建议操作的</label>
@@ -262,7 +265,7 @@ input:focus{border-color:var(--brand)}
 </div>
 
 <script>
-const BASE={'92#':7.45,'95#':7.96,'98#':8.94,'0#':7.08};
+const BASE={'92#':8.02,'95#':8.58,'98#':9.52,'0#':7.67};
 const OFF={'陕西':0,'北京':0.12,'上海':0.10,'广东':0.18,'四川':0.06,'浙江':0.14,'河南':-0.02,'山东':0.01};
 const BRANDS=['中国石油','中国石化','中国海油','中化石油','壳牌','BP','美孚','道达尔','延长石油','民营油站','其他'];
 const KEY='oilAssistant';
@@ -270,22 +273,23 @@ const $=id=>document.getElementById(id);
 
 const Store={
   _d:null,
-  fresh(){return {v:4,ledger:[],prices:{},priceHistory:[],baseline:80,lastIntl:null,updated:0}},
+  fresh(){return {v:6,ledger:[],prices:{},priceHistory:[],baseline:null,lastAdjust:'2026-12-10',lastIntl:null,updated:0}},
   load(){
     if(this._d)return this._d;
     try{
       const raw=localStorage.getItem(KEY);
       const d=raw?JSON.parse(raw):this.fresh();
-      this._d=(!d.v||d.v<4)?this.migrate(d):Object.assign(this.fresh(),d);
+      this._d=(!d.v||d.v<6)?this.migrate(d):Object.assign(this.fresh(),d);
     }catch(e){this._d=this.fresh()}
     return this._d;
   },
   migrate(old){
     const n=this.fresh();
     n.ledger=(old.ledger||[]).map(x=>({brand:'其他',delta:0,date:'',liter:0,price:0,follow:false,...x}));
-    n.prices=old.prices||{};n.baseline=old.baseline||80;
+    n.prices=old.prices||{};n.baseline=(old.baseline&&old.baseline!==80)?old.baseline:null;
     n.lastIntl=old.lastIntl||null;n.updated=old.updated||0;
     n.priceHistory=old.priceHistory||[];
+    n.lastAdjust=old.lastAdjust||'2026-12-10';
     return n;
   },
   save(){try{localStorage.setItem(KEY,JSON.stringify(this._d))}catch(e){}},
@@ -297,8 +301,10 @@ const Store={
   setPrice(p,v){this.load().prices[p]=v;this.save()},
   history(){return this.load().priceHistory},
   addHistory(prov,oil,price,src){this.load().priceHistory.push({prov,oil,price:Number(price),date:todayStr(),src});this.save()},
-  baseline(){return this.load().baseline||80},
+  baseline(){return this.load().baseline},
   setBaseline(v){this.load().baseline=v;this.save()},
+  lastAdjust(){return this.load().lastAdjust||'2026-12-10'},
+  setLastAdjust(v){this.load().lastAdjust=v;this.save()},
   setIntl(o){this.load().lastIntl=o;this.load().updated=Date.now();this.save()}
 };
 const S={prov:'陕西',intl:null,loading:false,cy:new Date().getFullYear(),cm:new Date().getMonth(),day:null};
@@ -331,13 +337,15 @@ function currentIntl(){
   if(S.intl)return S.intl;
   const c=Store.load().lastIntl;return c||null;
 }
+const TONS_PER_PCT=65, YUAN_PER_TON_PER_LITER=1300;
 function forecast(){
-  const d=currentIntl();
-  const now=d?d.brent.p:Store.baseline();
-  const rate=(now-Store.baseline())/Store.baseline();
-  const tons=Math.round(rate*100*65/5)*5;
-  if(Math.abs(tons)<50)return {s:'flat',tons,p:0,rate,now};
-  return {s:tons>0?'up':'down',tons,p:tons/1300,rate,now};
+  const d=currentIntl(),base=Store.baseline();
+  const now=d?d.brent.p:null;
+  if(!base||!now)return {s:'unknown',tons:0,p:0,rate:0,now,base};
+  const rate=(now-base)/base;
+  const tons=Math.round(rate*100*TONS_PER_PCT/5)*5;
+  if(Math.abs(tons)<50)return {s:'flat',tons,p:0,rate,now,base};
+  return {s:tons>0?'up':'down',tons,p:tons/YUAN_PER_TON_PER_LITER,rate,now,base};
 }
 function localPrice(n){
   const c=Store.priceOf(S.prov+'_'+n);
@@ -349,6 +357,22 @@ function guessOil(p){
   return best;
 }
 function daysAgo(n){const d=new Date();d.setDate(d.getDate()-n);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
+function parseDate(s){const p=s.split('-').map(Number);return new Date(p[0],p[1]-1,p[2])}
+function isWorkday(d){const w=d.getDay();return w!==0&&w!==6}
+function addWorkdays(from,n){const d=new Date(from);let c=0;while(c<n){d.setDate(d.getDate()+1);if(isWorkday(d))c++}return d}
+function workdaysBetween(from,to){let d=new Date(from),c=0;while(d<to){d.setDate(d.getDate()+1);if(isWorkday(d))c++}return c}
+function fmtMD(d){return (d.getMonth()+1)+'月'+d.getDate()+'日'}
+function cycleInfo(){
+  const today=new Date();today.setHours(0,0,0,0);
+  let start=parseDate(Store.lastAdjust());
+  let end=addWorkdays(start,10);
+  let guard=0;
+  while(today>end&&guard++<40){start=end;end=addWorkdays(start,10)}
+  const passed=workdaysBetween(start,today);
+  const idx=Math.min(Math.max(passed,0),10);
+  const daysLeft=Math.ceil((end-today)/86400000);
+  return {idx,end,daysLeft,start};
+}
 function demoHistory(oil){
   const base=BASE[oil]+(OFF[S.prov]||0);
   return [30,24,18,12,6,0].map((d,i)=>({date:daysAgo(d),price:Number((base+[.12,.08,.15,.04,-.03,0][i]).toFixed(2)),src:'demo'}));
@@ -362,7 +386,10 @@ function initSelects(){
   $('fBrand').innerHTML=BRANDS.map(b=>`<option>${b}</option>`).join('');
   $('fDate').value=todayStr();
   $('fPrice').value=money(localPrice('92#'));
-  $('fBase').value=Store.baseline();
+  $('fBase').value=Store.baseline()||'';
+  $('fAdjust').value=Store.lastAdjust();
+  const ci=cycleInfo();
+  $('cyclePreview').textContent=fmtMD(ci.start)+' 起算 → '+fmtMD(ci.end)+' 24:00 窗口，今天第 '+ci.idx+' 个工作日';
 }
 function renderPrices(){
   $('priceProvince').textContent=S.prov+'省';
@@ -404,18 +431,22 @@ function openHistory(oil){
 function closeHistory(){$('sheetMask').classList.remove('on');$('sheet').classList.remove('on')}
 function renderAdvice(){
   const f=forecast(),d=currentIntl(),s=f.s;
-  const M={down:{tag:'预计下调',big:'建议等几天再加',desc:'布伦特低于上轮基准，本轮大概率下调。油还有余量就再等等。'},
+  const M={unknown:{tag:'待校准',big:'先校准基准价',desc:'去「行情」页填上上轮调价日的布伦特价格，才能给出加油建议。'},
+    down:{tag:'预计下调',big:'建议等几天再加',desc:'布伦特低于上轮基准，本轮大概率下调。油还有余量就再等等。'},
     up:{tag:'预计上调',big:'建议现在去加满',desc:'布伦特高于上轮基准，本轮大概率上调。趁涨价前加满更划算。'},
     flat:{tag:'预计搁浅',big:'随时加都行',desc:'变化幅度不足调价门槛，本轮大概率搁浅，按自己节奏加即可。'}}[s];
   const t=$('heroTtag');t.className='tag '+s;t.textContent=M.tag;
   $('heroBig').textContent=M.big;
   $('heroDesc').textContent=M.desc+(d?' 行情时间 '+d.brent.t:' 使用缓存行情');
-  $('heroSave').textContent=money(Math.abs(f.p)*50);
-  $('baseBrent').textContent=money(Store.baseline())+' 美元/桶';
+  $('heroSave').textContent=s==='unknown'?'--':money(Math.abs(f.p)*50);
+  $('baseBrent').textContent=f.base?money(f.base)+' 美元/桶':'未校准';
   $('nowBrent').textContent=d?money(d.brent.p)+' 美元/桶':'--';
-  $('chgTon').textContent=sign(f.tons)+' 元/吨';$('chgTon').className=cls(f.tons);
-  $('chgLiter').textContent=(f.p>0?'+':'')+f.p.toFixed(2)+' 元/升';$('chgLiter').className=cls(f.p);
-  $('dots').innerHTML=Array.from({length:10},(_,i)=>`<div class="dot ${i<6?'on':i===6?'cur':''}"></div>`).join('');
+  $('chgTon').textContent=s==='unknown'?'待校准':sign(f.tons)+' 元/吨';$('chgTon').className=s==='unknown'?'flat':cls(f.tons);
+  $('chgLiter').textContent=s==='unknown'?'待校准':(f.p>0?'+':'')+f.p.toFixed(2)+' 元/升';$('chgLiter').className=s==='unknown'?'flat':cls(f.p);
+  const c=cycleInfo();
+  $('workdayLabel').textContent='本轮第 '+c.idx+' / 10 个工作日';
+  $('daysLeft').textContent='约 '+c.daysLeft+' 天 · '+fmtMD(c.end)+' 24:00';
+  $('dots').innerHTML=Array.from({length:10},(_,i)=>`<div class="dot ${i<c.idx?'on':i===c.idx?'cur':''}"></div>`).join('');
 }
 function renderIntl(){
   const d=currentIntl();
@@ -435,7 +466,7 @@ function renderIntl(){
 }
 function gen(seed,base,n){let s=seed,a=[];for(let i=0;i<n;i++){s=(s*9301+49297)%233280;a.push(base+Math.sin(i/3.4)*1.5+(s/233280-.5)*2.2)}a[n-1]=base;return a}
 function renderChart(){
-  const d=currentIntl(),bp=d?d.brent.p:80,wp=d?d.wti.p:76;
+  const d=currentIntl(),bp=d?d.brent.p:(Store.baseline()||BASE['92#']*10),wp=d?d.wti.p:(bp*0.92);
   const A=gen(7,bp,30),B=gen(19,wp,30),all=A.concat(B),min=Math.min(...all)-1.2,max=Math.max(...all)+1.2;
   const W=340,H=148,pad=10;
   const pts=a=>a.map((v,i)=>`${(pad+i*(W-2*pad)/(a.length-1)).toFixed(1)},${(H-pad-(v-min)/(max-min)*(H-2*pad)).toFixed(1)}`).join(' ');
@@ -510,6 +541,14 @@ $('saveBase').onclick=()=>{
   const v=parseFloat($('fBase').value);
   if(!v||v<=0){toast('请输入有效基准价');return}
   Store.setBaseline(v);renderAll();toast('基准价已保存');
+};
+$('saveAdjust').onclick=()=>{
+  const v=$('fAdjust').value;
+  if(!v){toast('请选择调价日');return}
+  Store.setLastAdjust(v);
+  const ci=cycleInfo();
+  $('cyclePreview').textContent=fmtMD(ci.start)+' 起算 → '+fmtMD(ci.end)+' 24:00 窗口，今天第 '+ci.idx+' 个工作日';
+  renderAll();toast('调价日已校准');
 };
 $('sheetClose').onclick=closeHistory;
 $('sheetMask').onclick=closeHistory;
