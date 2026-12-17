@@ -1,0 +1,13 @@
+{
+  "name": "油价助手",
+  "short_name": "油价助手",
+  "description": "实时国际油价、加油时机建议与个人省账本",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#F4F6F8",
+  "theme_color": "#123A63",
+  "icons": [
+    { "src": "./icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}
