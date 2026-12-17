@@ -1,0 +1,546 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#123A63">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<title>油价助手 · 加油时机一眼看清</title>
+<style>
+:root{
+  --bg:#F4F6F8;--card:#FFF;--ink:#1B2430;--sub:#6B7684;--line:#E6EAF0;
+  --brand:#185FA5;--brand-d:#123A63;--brand-l:#E6F1FB;
+  --up:#D92F2F;--up-bg:#FCEBEB;--down:#0F8A5F;--down-bg:#E4F5EE;
+  --flat:#7A8492;--flat-bg:#EEF0F3;--radius:14px;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0;background:#E9EDF2;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);overscroll-behavior-y:contain}
+.app{max-width:430px;margin:0 auto;min-height:100vh;background:var(--bg);position:relative;padding-bottom:calc(74px + env(safe-area-inset-bottom))}
+header{background:var(--brand-d);color:#fff;padding:calc(12px + env(safe-area-inset-top)) 16px 14px;position:sticky;top:0;z-index:20}
+.hd-top{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.hd-title{font-size:18px;font-weight:600;letter-spacing:.5px}
+.hd-sub{font-size:10px;color:#A9C6E4;margin-top:2px}
+.hd-right{display:flex;align-items:center;gap:6px}
+select{appearance:none;background:#fff;color:var(--ink);border:1px solid var(--line);border-radius:9px;padding:8px 24px 8px 9px;font-size:12px;outline:none;font-family:inherit;background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='10' height='6'><path d='M1 1l4 4 4-4' fill='none' stroke='%236B7684' stroke-width='1.5'/></svg>");background-repeat:no-repeat;background-position:right 8px center}
+.hd-top select{background-color:rgba(255,255,255,.14);color:#fff;border-color:rgba(255,255,255,.24);background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='10' height='6'><path d='M1 1l4 4 4-4' fill='none' stroke='white' stroke-width='1.5'/></svg>")}
+select option{color:#1B2430;background:#fff}
+.pill{font-size:10px;color:#BBD6EF;border:1px solid rgba(255,255,255,.25);border-radius:20px;padding:4px 8px;white-space:nowrap}
+.hd-meta{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:12px;font-size:10px;color:#A9C6E4}
+.hd-meta .src{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.refresh{border:1px solid rgba(255,255,255,.28);background:transparent;color:#fff;border-radius:20px;padding:5px 11px;font-size:11px;cursor:pointer;white-space:nowrap}
+.refresh:active{background:rgba(255,255,255,.14)}
+.refresh:disabled{opacity:.5}
+#pullInd{height:0;overflow:hidden;display:flex;align-items:center;justify-content:center;color:var(--sub);font-size:11px;transition:height .18s}
+main{padding:12px 14px 0}
+section{display:none}
+section.active{display:block;animation:fade .22s ease}
+@keyframes fade{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:15px;margin-bottom:12px}
+.card-t{font-size:13px;font-weight:600;display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;gap:8px}
+.card-t .hint{font-size:10px;color:var(--sub);font-weight:400;text-align:right}
+.hero{background:#123A63;border-color:#123A63;color:#fff;position:relative;overflow:hidden}
+.hero:after{content:"";position:absolute;width:150px;height:150px;border:1px solid rgba(255,255,255,.1);border-radius:50%;right:-55px;top:-55px}
+.hero .label{font-size:11px;color:#9FC3E6;letter-spacing:1px}
+.hero .big{font-size:26px;font-weight:600;margin:8px 0 6px;line-height:1.25}
+.hero .desc{font-size:12px;color:#BDD5EB;line-height:1.6}
+.hero .save{display:flex;align-items:baseline;gap:6px;margin-top:13px;padding-top:12px;border-top:1px solid rgba(255,255,255,.16)}
+.hero .save b{font-size:21px;font-weight:600}
+.hero .save span{font-size:11px;color:#BDD5EB}
+.hero .act{margin-top:13px;background:#fff;color:var(--brand-d);border:0;border-radius:9px;padding:10px 14px;font-size:12px;font-weight:600;width:100%;cursor:pointer}
+.tag{display:inline-block;font-size:11px;border-radius:20px;padding:3px 9px}
+.tag.down{background:rgba(63,206,151,.2);color:#8BE7C2}
+.tag.up{background:rgba(255,120,120,.2);color:#FFB3B3}
+.tag.flat{background:rgba(255,255,255,.14);color:#D5DEE8}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.oil{border:1px solid var(--line);border-radius:11px;padding:11px}
+.oil .n{font-size:11px;color:var(--sub)}
+.oil .p{font-size:21px;font-weight:600;margin:4px 0 2px;letter-spacing:-.5px}
+.oil .c{font-size:10px}
+.up{color:var(--up)!important}.down{color:var(--down)!important}.flat{color:var(--flat)!important}
+.foot{font-size:10px;color:var(--sub);margin-top:11px;display:flex;justify-content:space-between;gap:6px}
+.dots{display:flex;gap:5px;margin:9px 0 11px}
+.dot{flex:1;height:6px;border-radius:6px;background:#E4E9EF}
+.dot.on{background:var(--brand)}.dot.cur{background:#F0A93B}
+.kv{display:flex;justify-content:space-between;gap:8px;font-size:12px;padding:7px 0;border-bottom:1px dashed var(--line)}
+.kv:last-child{border-bottom:0}
+.kv span{color:var(--sub)}
+.kv b{font-weight:600;text-align:right}
+.note{font-size:10px;color:var(--sub);line-height:1.6;margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}
+.chart-wrap{width:100%;overflow:hidden}
+.legend{display:flex;gap:14px;font-size:10px;color:var(--sub);margin-top:9px;align-items:center}
+.lg{display:flex;align-items:center;gap:5px}
+.lg i{width:13px;height:3px;border-radius:2px;display:block}
+.sum{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;text-align:center}
+.sum div{background:#F5F8FB;border-radius:10px;padding:11px 3px}
+.sum b{display:block;font-size:17px;font-weight:600;color:var(--brand-d)}
+.sum span{font-size:10px;color:var(--sub)}
+.cal-hd{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+.cal-hd b{font-size:13px}
+.cal-hd button{border:1px solid var(--line);background:#fff;border-radius:7px;padding:4px 10px;font-size:12px;color:var(--ink);cursor:pointer}
+.cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:3px}
+.cal-w{font-size:10px;color:var(--sub);text-align:center;padding:3px 0}
+.cal-d{aspect-ratio:1;border-radius:8px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:11px;cursor:pointer;border:1px solid transparent;background:#F7F9FB;position:relative}
+.cal-d.empty{background:transparent;cursor:default}
+.cal-d.has{background:var(--brand-l);border-color:#B5D4F4}
+.cal-d.sel{background:var(--brand);color:#fff}
+.cal-d small{font-size:8px;margin-top:1px;opacity:.85}
+.cal-d.today:after{content:"";position:absolute;bottom:3px;width:3px;height:3px;border-radius:50%;background:var(--up)}
+.form-row{margin-top:11px}
+.form-row label{display:block;font-size:10px;color:var(--sub);margin-bottom:5px}
+input[type=date],input[type=number],input[type=text]{width:100%;border:1px solid var(--line);border-radius:9px;padding:9px;font-size:13px;background:#fff;color:var(--ink);outline:none;font-family:inherit}
+input:focus{border-color:var(--brand)}
+.check{display:flex;align-items:center;gap:8px;font-size:12px;margin-top:11px}
+.check input{width:16px;height:16px;accent-color:var(--brand)}
+.btn{width:100%;margin-top:13px;background:var(--brand);color:#fff;border:0;border-radius:9px;padding:11px;font-size:13px;font-weight:600;cursor:pointer}
+.btn:active{background:#124E8A}
+.btn.ghost{background:transparent;color:var(--sub);border:1px solid var(--line);font-weight:400;margin-top:8px}
+.rec{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;padding:10px 0;border-bottom:1px solid var(--line);font-size:12px}
+.rec:last-child{border-bottom:0}
+.rec .nm{font-weight:600}
+.rec .sb{font-size:10px;color:var(--sub);margin-top:3px}
+.rec .rt{text-align:right;white-space:nowrap}
+.rec .rv{font-weight:600}
+.rec .rv small{font-size:10px;font-weight:400}
+.del{border:0;background:transparent;color:#B0B8C2;font-size:18px;cursor:pointer;padding:0 0 0 6px}
+.empty{text-align:center;color:var(--sub);font-size:12px;padding:20px 0}
+.tabbar{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:430px;background:#fff;border-top:1px solid var(--line);display:flex;padding-bottom:env(safe-area-inset-bottom);z-index:30}
+.tabbar button{flex:1;border:0;background:transparent;padding:9px 0 8px;font-size:11px;color:var(--sub);cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:3px}
+.tabbar button.on{color:var(--brand);font-weight:600}
+.ic{width:19px;height:19px;display:block}
+.toast{position:fixed;bottom:90px;left:50%;transform:translateX(-50%);background:rgba(27,36,48,.92);color:#fff;font-size:12px;padding:9px 15px;border-radius:20px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:50;white-space:nowrap;max-width:85vw;overflow:hidden;text-overflow:ellipsis}
+.toast.show{opacity:1}
+.oil{cursor:pointer;transition:border-color .15s,background .15s}
+.oil:active{background:#F5F8FB;border-color:var(--brand)}
+.oil .arrow{font-size:9px;color:#AEB8C4;float:right}
+.sheet-mask{position:fixed;inset:0;background:rgba(16,24,36,.42);z-index:60;opacity:0;pointer-events:none;transition:opacity .22s}
+.sheet-mask.on{opacity:1;pointer-events:auto}
+.sheet{position:fixed;left:50%;bottom:0;transform:translateX(-50%) translateY(105%);width:100%;max-width:430px;background:#fff;border-radius:18px 18px 0 0;z-index:61;transition:transform .26s cubic-bezier(.2,.8,.2,1);max-height:80vh;display:flex;flex-direction:column;padding-bottom:env(safe-area-inset-bottom)}
+.sheet.on{transform:translateX(-50%) translateY(0)}
+.sheet-hd{padding:16px 18px 12px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.sheet-hd b{font-size:15px}
+.sheet-hd .sb{font-size:10px;color:var(--sub);margin-top:4px}
+.sheet-close{border:0;background:#F2F4F7;color:var(--sub);width:26px;height:26px;border-radius:50%;font-size:17px;line-height:1;cursor:pointer;flex:none}
+.sheet-body{padding:14px 18px 22px;overflow-y:auto;-webkit-overflow-scrolling:touch}
+.src-badge{font-size:10px;border-radius:6px;padding:6px 9px;background:#FFF6E5;color:#9A6600;line-height:1.5;margin-bottom:12px}
+.src-badge.real{background:var(--down-bg);color:var(--down)}
+.hchart{width:100%;display:block}
+.hrow{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid var(--line);font-size:12px}
+.hrow:last-child{border-bottom:0}
+.hrow .d{font-weight:600}
+.hrow .tagx{font-size:9px;color:var(--sub);border:1px solid var(--line);border-radius:5px;padding:1px 5px;margin-left:6px}
+.hrow .p{text-align:right}
+.hrow .p small{font-size:10px;margin-left:5px}
+</style>
+  <link rel="manifest" href="./manifest.webmanifest">
+<script>if("serviceWorker" in navigator){navigator.serviceWorker.register("./sw.js").catch(()=>{})}</script>
+</head>
+<body>
+<div class="app">
+<header>
+  <div class="hd-top">
+    <div><div class="hd-title">油价助手</div><div class="hd-sub">加油时机，一眼看清</div></div>
+    <div class="hd-right">
+      <span class="pill" id="srcPill">正在连接</span>
+      <select id="province" aria-label="选择省份"></select>
+    </div>
+  </div>
+  <div class="hd-meta">
+    <span class="src" id="updateTime">行情加载中…</span>
+    <button class="refresh" id="refreshBtn">刷新</button>
+  </div>
+</header>
+
+<div id="pullInd">下拉刷新</div>
+
+<main>
+<section id="tab-home" class="active">
+  <div class="card hero">
+    <div class="label">本轮加油建议</div>
+    <span class="tag flat" id="heroTtag">计算中</span>
+    <div class="big" id="heroBig">正在估算…</div>
+    <div class="desc" id="heroDesc">基于国际油价实时变化率估算</div>
+    <div class="save"><b id="heroSave">0.00</b><span>元 / 按 50L 油箱估算可省</span></div>
+    <button class="act" id="goLedger">记一笔省账</button>
+  </div>
+
+  <div class="card">
+    <div class="card-t">今日油价 <span class="hint" id="priceProvince">陕西省</span></div>
+    <div class="grid2" id="priceGrid"></div>
+    <div class="foot"><span>本地参考价 · 单位 元/升</span><span id="priceDate">加油录入后自动校准</span></div>
+  </div>
+
+  <div class="card">
+    <div class="card-t">调价窗口 <span class="hint">每 10 个工作日一次</span></div>
+    <div style="font-size:12px" id="workdayLabel">本轮第 6 / 10 个工作日</div>
+    <div class="dots" id="dots"></div>
+    <div class="kv"><span>国际油价基准</span><b id="baseBrent">80.00 美元/桶</b></div>
+    <div class="kv"><span>当前布伦特</span><b id="nowBrent">-- 美元/桶</b></div>
+    <div class="kv"><span>预计调价幅度</span><b id="chgTon">-- 元/吨</b></div>
+    <div class="kv"><span>折算每升</span><b id="chgLiter">-- 元/升</b></div>
+    <div class="kv"><span>距调价窗口</span><b id="daysLeft">约 8 天 · 12月24日</b></div>
+    <div class="note">估算逻辑：用布伦特原油相对基准价的变化率推算，仅供决策参考。基准价可在「行情」页校准。</div>
+  </div>
+</section>
+
+<section id="tab-market">
+  <div class="card">
+    <div class="card-t">国际原油 <span class="hint" id="intlSrc">数据源加载中</span></div>
+    <div class="grid2">
+      <div class="oil"><div class="n">布伦特 Brent</div><div class="p" id="brentP">--</div><div class="c" id="brentC">--</div></div>
+      <div class="oil"><div class="n">WTI 原油</div><div class="p" id="wtiP">--</div><div class="c" id="wtiC">--</div></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-t">近 30 日走势 <span class="hint">基于当前价模拟</span></div>
+    <div class="chart-wrap" id="chart"></div>
+    <div class="legend">
+      <span class="lg"><i style="background:#185FA5"></i>Brent</span>
+      <span class="lg"><i style="background:#E5A33A"></i>WTI</span>
+      <span style="margin-left:auto">单位 美元/桶</span>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-t">预测参数校准 <span class="hint">影响建议，不改历史</span></div>
+    <div class="form-row"><label>上轮调价时的布伦特油价（美元/桶）</label><input type="number" id="fBase" step="0.01" min="0"></div>
+    <button class="btn" id="saveBase">保存基准价</button>
+    <div class="note">填上一轮调价窗口当天的布伦特价格，预测会更贴近实际。不填则用默认值 80。</div>
+  </div>
+</section>
+
+<section id="tab-ledger">
+  <div class="card">
+    <div class="card-t">加油日历 <span class="hint">点日期查看当天明细</span></div>
+    <div id="calendar"></div>
+  </div>
+
+  <div class="card">
+    <div class="card-t">我的省账本 <span class="hint">数据存在本机</span></div>
+    <div class="sum">
+      <div><b id="sumSaved">0.0</b><span>累计省下(元)</span></div>
+      <div><b id="sumCount">0</b><span>加油笔数</span></div>
+      <div><b id="sumLiter">0</b><span>累计升数(L)</span></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-t">添加加油记录 <span class="hint" id="recFilterHint"></span></div>
+    <div class="form-row"><label>加油日期</label><input type="date" id="fDate"></div>
+    <div class="form-row" style="display:grid;grid-template-columns:1fr 1fr;gap:9px">
+      <div><label>加油量 (L)</label><input type="number" id="fLiter" placeholder="例如 45" min="0" step="0.1"></div>
+      <div><label>单价 (元/L)</label><input type="number" id="fPrice" placeholder="例如 7.45" min="0" step="0.01"></div>
+    </div>
+    <div class="form-row"><label>油站品牌</label><select id="fBrand"></select></div>
+    <label class="check"><input type="checkbox" id="fFollow"> 这笔是按加油建议操作的</label>
+    <button class="btn" id="addRec">保存记录</button>
+    <button class="btn ghost" id="clearRec">清空全部记录</button>
+  </div>
+
+  <div class="card">
+    <div class="card-t">加油明细 <span class="hint" id="recCount">0 笔</span></div>
+    <div id="recList"></div>
+  </div>
+</section>
+</main>
+
+<nav class="tabbar">
+  <button data-tab="home" class="on"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 10l9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></svg>首页</button>
+  <button data-tab="market"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 17l5-5 4 3 8-9"/><path d="M15 6h5v5"/></svg>行情</button>
+  <button data-tab="ledger"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>账本</button>
+</nav>
+<div class="toast" id="toast"></div>
+<div class="sheet-mask" id="sheetMask"></div>
+<div class="sheet" id="sheet">
+  <div class="sheet-hd">
+    <div><b id="sheetTitle">价格历史</b><div class="sheet-sub" id="sheetSub"></div></div>
+    <button class="sheet-close" id="sheetClose">×</button>
+  </div>
+  <div class="sheet-body" id="sheetBody"></div>
+</div>
+</div>
+
+<script>
+const BASE={'92#':7.45,'95#':7.96,'98#':8.94,'0#':7.08};
+const OFF={'陕西':0,'北京':0.12,'上海':0.10,'广东':0.18,'四川':0.06,'浙江':0.14,'河南':-0.02,'山东':0.01};
+const BRANDS=['中国石油','中国石化','中国海油','中化石油','壳牌','BP','美孚','道达尔','延长石油','民营油站','其他'];
+const KEY='oilAssistant';
+const $=id=>document.getElementById(id);
+
+const Store={
+  _d:null,
+  fresh(){return {v:4,ledger:[],prices:{},priceHistory:[],baseline:80,lastIntl:null,updated:0}},
+  load(){
+    if(this._d)return this._d;
+    try{
+      const raw=localStorage.getItem(KEY);
+      const d=raw?JSON.parse(raw):this.fresh();
+      this._d=(!d.v||d.v<4)?this.migrate(d):Object.assign(this.fresh(),d);
+    }catch(e){this._d=this.fresh()}
+    return this._d;
+  },
+  migrate(old){
+    const n=this.fresh();
+    n.ledger=(old.ledger||[]).map(x=>({brand:'其他',delta:0,date:'',liter:0,price:0,follow:false,...x}));
+    n.prices=old.prices||{};n.baseline=old.baseline||80;
+    n.lastIntl=old.lastIntl||null;n.updated=old.updated||0;
+    n.priceHistory=old.priceHistory||[];
+    return n;
+  },
+  save(){try{localStorage.setItem(KEY,JSON.stringify(this._d))}catch(e){}},
+  ledger(){return this.load().ledger},
+  add(r){this.load().ledger.push(r);this.save()},
+  del(i){this.load().ledger.splice(i,1);this.save()},
+  clear(){this.load().ledger=[];this.save()},
+  priceOf(p){return this.load().prices[p]},
+  setPrice(p,v){this.load().prices[p]=v;this.save()},
+  history(){return this.load().priceHistory},
+  addHistory(prov,oil,price,src){this.load().priceHistory.push({prov,oil,price:Number(price),date:todayStr(),src});this.save()},
+  baseline(){return this.load().baseline||80},
+  setBaseline(v){this.load().baseline=v;this.save()},
+  setIntl(o){this.load().lastIntl=o;this.load().updated=Date.now();this.save()}
+};
+const S={prov:'陕西',intl:null,loading:false,cy:new Date().getFullYear(),cm:new Date().getMonth(),day:null};
+
+function todayStr(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
+function toast(m){const t=$('toast');t.textContent=m;t.classList.add('show');clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove('show'),1800)}
+function money(n){return Number(n||0).toFixed(2)}
+function cls(v){return v<0?'down':v>0?'up':'flat'}
+function sign(v){return (v>0?'+':'')+Number(v).toFixed(0)}
+
+function loadIntl(){
+  return new Promise((resolve,reject)=>{
+    const old=$('tqscript');if(old)old.remove();
+    const s=document.createElement('script');s.id='tqscript';
+    s.src='https://qt.gtimg.cn/q=hf_CL,hf_OIL&_='+Date.now();
+    let done=false;
+    const fin=(ok,val)=>{if(done)return;done=true;clearTimeout(timer);if(s.parentNode)s.remove();ok?resolve(val):reject(val)};
+    const timer=setTimeout(()=>fin(false,new Error('timeout')),9000);
+    s.onload=()=>{
+      try{
+        const cl=window.v_hf_CL.split(','),br=window.v_hf_OIL.split(',');
+        fin(true,{wti:{p:+cl[0],chg:+cl[1],prev:+cl[7],t:cl[12]+' '+cl[6]},brent:{p:+br[0],chg:+br[1],prev:+br[7],t:br[12]+' '+br[6]},src:'腾讯财经',ts:Date.now()});
+      }catch(e){fin(false,e)}
+    };
+    s.onerror=()=>fin(false,new Error('network'));
+    document.head.appendChild(s);
+  });
+}
+function currentIntl(){
+  if(S.intl)return S.intl;
+  const c=Store.load().lastIntl;return c||null;
+}
+function forecast(){
+  const d=currentIntl();
+  const now=d?d.brent.p:Store.baseline();
+  const rate=(now-Store.baseline())/Store.baseline();
+  const tons=Math.round(rate*100*65/5)*5;
+  if(Math.abs(tons)<50)return {s:'flat',tons,p:0,rate,now};
+  return {s:tons>0?'up':'down',tons,p:tons/1300,rate,now};
+}
+function localPrice(n){
+  const c=Store.priceOf(S.prov+'_'+n);
+  return c||Number((BASE[n]+(OFF[S.prov]||0)).toFixed(2));
+}
+function guessOil(p){
+  let best='92#',diff=Infinity;
+  Object.keys(BASE).forEach(n=>{const d=Math.abs(p-(BASE[n]+(OFF[S.prov]||0)));if(d<diff){diff=d;best=n}});
+  return best;
+}
+function daysAgo(n){const d=new Date();d.setDate(d.getDate()-n);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
+function demoHistory(oil){
+  const base=BASE[oil]+(OFF[S.prov]||0);
+  return [30,24,18,12,6,0].map((d,i)=>({date:daysAgo(d),price:Number((base+[.12,.08,.15,.04,-.03,0][i]).toFixed(2)),src:'demo'}));
+}
+function historyOf(oil){
+  const real=Store.history().filter(x=>x.prov===S.prov&&x.oil===oil);
+  return real.length?{list:real.slice().sort((a,b)=>a.date<b.date?-1:1),real:true}:{list:demoHistory(oil),real:false};
+}
+function initSelects(){
+  $('province').innerHTML=Object.keys(OFF).map(p=>`<option${p===S.prov?' selected':''}>${p}</option>`).join('');
+  $('fBrand').innerHTML=BRANDS.map(b=>`<option>${b}</option>`).join('');
+  $('fDate').value=todayStr();
+  $('fPrice').value=money(localPrice('92#'));
+  $('fBase').value=Store.baseline();
+}
+function renderPrices(){
+  $('priceProvince').textContent=S.prov+'省';
+  $('priceGrid').innerHTML=Object.entries(BASE).map(([n])=>{
+    const p=localPrice(n),custom=!!Store.priceOf(S.prov+'_'+n);
+    return `<div class="oil" data-oil="${n}"><div class="n">${n}${n==='0#'?' 柴油':' 汽油'}<span class="arrow">历史 ›</span></div><div class="p">${money(p)}</div><div class="c flat">${custom?'已校准 · 可查历史':'点击查看历史'}</div></div>`;
+  }).join('');
+  $('priceGrid').querySelectorAll('[data-oil]').forEach(el=>el.onclick=()=>openHistory(el.dataset.oil));
+}
+function openHistory(oil){
+  const h=historyOf(oil),list=h.list;
+  $('sheetTitle').textContent=oil+(oil==='0#'?' 柴油':' 汽油')+' · 价格历史';
+  $('sheetSub').textContent=S.prov+'省 · 共 '+list.length+' 条记录';
+  const badge=$('sheetBody').querySelector('.src-badge')||document.createElement('div');
+  badge.className='src-badge'+(h.real?' real':'');
+  badge.textContent=h.real?'以下为你在加油录入与价格校准时留下的真实记录':'以下为演示数据（示例）。在账本录入加油单价或校准价格后，这里会自动记录真实价格';
+  let html='';
+  if(list.length>1){
+    const W=340,H=130,pad=14,ps=list.map(x=>x.price),min=Math.min(...ps)-.05,max=Math.max(...ps)+.05;
+    const pts=list.map((x,i)=>`${(pad+i*(W-2*pad)/(list.length-1)).toFixed(1)},${(H-pad-(x.price-min)/(max-min)*(H-2*pad)).toFixed(1)}`).join(' ');
+    const dots=list.map((x,i)=>`<circle cx="${(pad+i*(W-2*pad)/(list.length-1)).toFixed(1)}" cy="${(H-pad-(x.price-min)/(max-min)*(H-2*pad)).toFixed(1)}" r="3" fill="#185FA5"/>`).join('');
+    html+=`<svg class="hchart" viewBox="0 0 360 130"><polyline points="${pts}" fill="none" stroke="#185FA5" stroke-width="2" stroke-linejoin="round"/>${dots}<text x="${pad}" y="126" font-size="9" fill="#9AA4B0">${list[0].date.slice(5)}</text><text x="${W-pad}" y="126" font-size="9" fill="#9AA4B0" text-anchor="end">${list[list.length-1].date.slice(5)}</text><text x="${W-pad+2}" y="20" font-size="9" fill="#9AA4B0">${max.toFixed(2)}</text></svg>`;
+  }
+  html+=list.slice().reverse().map((x,i)=>{
+    const arr=list.slice().reverse();const prev=arr[i+1];const d=prev?x.price-prev.price:0;
+    const label={demo:'示例',ledger:'加油录入',manual:'手动校准'}[x.src]||x.src;
+    return `<div class="hrow"><div><span class="d">${x.date}</span><span class="tagx">${label}</span></div><div class="p">${money(x.price)} <small class="${cls(d)}">${prev?(d>0?'+':'')+d.toFixed(2):'—'}</small></div></div>`;
+  }).join('');
+  html+=`<div class="form-row" style="margin-top:16px"><label>录入今日实际单价，开始积累真实历史（元/升）</label><input type="number" id="calPrice" step="0.01" min="0" placeholder="${money(localPrice(oil))}"></div><button class="btn" id="calSave">保存并记入历史</button>`;
+  $('sheetBody').innerHTML='';$('sheetBody').appendChild(badge);$('sheetBody').insertAdjacentHTML('beforeend',html);
+  $('calSave').onclick=()=>{
+    const v=parseFloat($('calPrice').value);
+    if(!v||v<=0){toast('请输入有效单价');return}
+    Store.setPrice(S.prov+'_'+oil,v);Store.addHistory(S.prov,oil,v,'manual');
+    renderAll();openHistory(oil);toast('已记入 '+oil+' 价格历史');
+  };
+  $('sheetMask').classList.add('on');$('sheet').classList.add('on');
+}
+function closeHistory(){$('sheetMask').classList.remove('on');$('sheet').classList.remove('on')}
+function renderAdvice(){
+  const f=forecast(),d=currentIntl(),s=f.s;
+  const M={down:{tag:'预计下调',big:'建议等几天再加',desc:'布伦特低于上轮基准，本轮大概率下调。油还有余量就再等等。'},
+    up:{tag:'预计上调',big:'建议现在去加满',desc:'布伦特高于上轮基准，本轮大概率上调。趁涨价前加满更划算。'},
+    flat:{tag:'预计搁浅',big:'随时加都行',desc:'变化幅度不足调价门槛，本轮大概率搁浅，按自己节奏加即可。'}}[s];
+  const t=$('heroTtag');t.className='tag '+s;t.textContent=M.tag;
+  $('heroBig').textContent=M.big;
+  $('heroDesc').textContent=M.desc+(d?' 行情时间 '+d.brent.t:' 使用缓存行情');
+  $('heroSave').textContent=money(Math.abs(f.p)*50);
+  $('baseBrent').textContent=money(Store.baseline())+' 美元/桶';
+  $('nowBrent').textContent=d?money(d.brent.p)+' 美元/桶':'--';
+  $('chgTon').textContent=sign(f.tons)+' 元/吨';$('chgTon').className=cls(f.tons);
+  $('chgLiter').textContent=(f.p>0?'+':'')+f.p.toFixed(2)+' 元/升';$('chgLiter').className=cls(f.p);
+  $('dots').innerHTML=Array.from({length:10},(_,i)=>`<div class="dot ${i<6?'on':i===6?'cur':''}"></div>`).join('');
+}
+function renderIntl(){
+  const d=currentIntl();
+  $('srcPill').textContent=d?(d.src||'实时'):'离线估算';
+  $('intlSrc').textContent=d?d.src+' · '+d.brent.t:'暂无实时数据';
+  $('updateTime').textContent=d?'行情更新 '+new Date(d.ts||Date.now()).toTimeString().slice(0,8):'行情未获取';
+  $('refreshBtn').disabled=S.loading;
+  $('refreshBtn').textContent=S.loading?'刷新中':'刷新';
+  const set=(id,o,el)=>{
+    if(!o)return;
+    const r=o.prev?(o.chg/o.prev*100):0;
+    $(id).textContent=money(o.p);
+    $(el).textContent=(o.chg>0?'+':'')+o.chg.toFixed(2)+'  '+(r>0?'+':'')+r.toFixed(2)+'%';
+    $(el).className='c '+cls(o.chg);
+  };
+  set('brentP',d&&d.brent,'brentC');set('wtiP',d&&d.wti,'wtiC');
+}
+function gen(seed,base,n){let s=seed,a=[];for(let i=0;i<n;i++){s=(s*9301+49297)%233280;a.push(base+Math.sin(i/3.4)*1.5+(s/233280-.5)*2.2)}a[n-1]=base;return a}
+function renderChart(){
+  const d=currentIntl(),bp=d?d.brent.p:80,wp=d?d.wti.p:76;
+  const A=gen(7,bp,30),B=gen(19,wp,30),all=A.concat(B),min=Math.min(...all)-1.2,max=Math.max(...all)+1.2;
+  const W=340,H=148,pad=10;
+  const pts=a=>a.map((v,i)=>`${(pad+i*(W-2*pad)/(a.length-1)).toFixed(1)},${(H-pad-(v-min)/(max-min)*(H-2*pad)).toFixed(1)}`).join(' ');
+  const grid=[0,1,2].map(i=>{const y=pad+i*(H-2*pad)/2,v=(max-(max-min)*i/2).toFixed(0);return `<line x1="${pad}" y1="${y}" x2="${W-pad}" y2="${y}" stroke="#E6EAF0"/><text x="${W-pad+2}" y="${y+3}" font-size="9" fill="#9AA4B0">${v}</text>`}).join('');
+  $('chart').innerHTML=`<svg viewBox="0 0 360 148" width="100%" style="display:block">${grid}<polyline points="${pts(A)}" fill="none" stroke="#185FA5" stroke-width="2" stroke-linejoin="round"/><polyline points="${pts(B)}" fill="none" stroke="#E5A33A" stroke-width="2" stroke-linejoin="round"/><text x="${pad}" y="${H-1}" font-size="9" fill="#9AA4B0">30天前</text><text x="${W/2}" y="${H-1}" font-size="9" fill="#9AA4B0" text-anchor="middle">15天前</text><text x="${W-pad}" y="${H-1}" font-size="9" fill="#9AA4B0" text-anchor="end">今天</text></svg>`;
+}
+function renderCalendar(){
+  const y=S.cy,m=S.cm,first=new Date(y,m,1).getDay(),days=new Date(y,m+1,0).getDate();
+  const by={};Store.ledger().forEach(r=>{const k=r.date.slice(0,10);if(!by[k])by[k]={n:0,amt:0};by[k].n++;by[k].amt+=r.liter*r.price});
+  const today=todayStr();
+  let h=`<div class="cal-hd"><button id="prevM">‹</button><b>${y}年 ${m+1}月</b><button id="nextM">›</button></div><div class="cal-grid">`;
+  ['日','一','二','三','四','五','六'].forEach(w=>h+=`<div class="cal-w">${w}</div>`);
+  for(let i=0;i<first;i++)h+='<div class="cal-d empty"></div>';
+  for(let d=1;d<=days;d++){
+    const key=`${y}-${String(m+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+    const rec=by[key],sel=S.day===key;
+    h+=`<div class="cal-d ${rec?'has':''} ${sel?'sel':''} ${key===today?'today':''}" data-day="${key}"><span>${d}</span>${rec?`<small>${money(rec.amt)}</small>`:''}</div>`;
+  }
+  h+='</div>';
+  $('calendar').innerHTML=h;
+  $('prevM').onclick=()=>{S.cm--;if(S.cm<0){S.cm=11;S.cy--}S.day=null;renderCalendar();renderLedger()};
+  $('nextM').onclick=()=>{S.cm++;if(S.cm>11){S.cm=0;S.cy++}S.day=null;renderCalendar();renderLedger()};
+  $('calendar').querySelectorAll('[data-day]').forEach(el=>el.onclick=()=>{
+    S.day=S.day===el.dataset.day?null:el.dataset.day;renderCalendar();renderLedger();
+  });
+}
+function renderLedger(){
+  const all=Store.ledger(),r=S.day?all.filter(x=>x.date.slice(0,10)===S.day):all;
+  $('sumSaved').textContent=money(all.filter(x=>x.follow).reduce((a,x)=>a+Math.abs(x.delta||0)*x.liter,0));
+  $('sumCount').textContent=all.length;
+  $('sumLiter').textContent=all.reduce((a,x)=>a+x.liter,0).toFixed(0);
+  $('recCount').textContent=r.length+' 笔';
+  $('recFilterHint').textContent=S.day?S.day.slice(5):'';
+  if(!r.length){$('recList').innerHTML='<div class="empty">'+(S.day?'这天还没有加油记录':'还没有记录，添加一笔试试')+'</div>';return}
+  $('recList').innerHTML=r.slice().reverse().map(x=>{
+    const i=all.indexOf(x);
+    return `<div class="rec"><div><div class="nm">${x.brand||'其他'} <span style="font-weight:400;color:var(--sub)">${x.date}</span></div><div class="sb">${x.liter}L × ${money(x.price)} 元${x.follow?' · 按建议操作':''}</div></div><div class="rt"><div class="rv">${money(x.liter*x.price)} <small>元</small></div><div class="sb ${x.follow?'down':''}">${x.follow?'省 '+money(Math.abs(x.delta||0)*x.liter)+' 元':''}</div></div><button class="del" data-del="${i}">×</button></div>`;
+  }).join('');
+  $('recList').querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{Store.del(Number(b.dataset.del));renderAll();toast('已删除')});
+}
+function renderAll(){renderPrices();renderAdvice();renderIntl();renderChart();renderCalendar();renderLedger()}
+
+async function refresh(manual){
+  if(S.loading)return;
+  S.loading=true;renderIntl();
+  try{
+    const d=await loadIntl();S.intl=d;Store.setIntl(d);
+    toast(manual?'已更新到最新行情':'行情已刷新');
+  }catch(e){
+    S.intl=Store.load().lastIntl;
+    toast(S.intl?'网络不可用，显示缓存行情':'行情获取失败，显示估算值');
+  }
+  S.loading=false;renderAll();
+}
+
+$('addRec').onclick=()=>{
+  const date=$('fDate').value||todayStr();
+  const liter=parseFloat($('fLiter').value),price=parseFloat($('fPrice').value);
+  if(!liter||liter<=0){toast('请填写加油量');return}
+  const p=price||localPrice('92#'),oil=guessOil(p);
+  Store.add({date,liter,price:p,brand:$('fBrand').value,follow:$('fFollow').checked,delta:forecast().p});
+  Store.setPrice(S.prov+'_'+oil,p);
+  Store.addHistory(S.prov,oil,p,'ledger');
+  $('fLiter').value='';$('fFollow').checked=false;
+  S.day=date;renderAll();toast('已保存，'+oil+' 参考价与历史已更新');
+};
+$('clearRec').onclick=()=>{
+  if(!Store.ledger().length){toast('账本已经是空的');return}
+  if(confirm('确定清空全部加油记录？此操作不可撤销。')){Store.clear();S.day=null;renderAll();toast('账本已清空')}
+};
+$('saveBase').onclick=()=>{
+  const v=parseFloat($('fBase').value);
+  if(!v||v<=0){toast('请输入有效基准价');return}
+  Store.setBaseline(v);renderAll();toast('基准价已保存');
+};
+$('sheetClose').onclick=closeHistory;
+$('sheetMask').onclick=closeHistory;
+$('goLedger').onclick=()=>document.querySelector('.tabbar button[data-tab="ledger"]').click();
+$('refreshBtn').onclick=()=>refresh(true);
+$('province').onchange=e=>{S.prov=e.target.value;$('fPrice').value=money(localPrice('92#'));renderAll();toast('已切换到'+S.prov)};
+document.querySelectorAll('.tabbar button').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('.tabbar button').forEach(x=>x.classList.toggle('on',x===b));
+  document.querySelectorAll('main section').forEach(s=>s.classList.toggle('active',s.id==='tab-'+b.dataset.tab));
+  window.scrollTo(0,0);
+});
+
+let ty=null,pull=0;
+const pi=$('pullInd');
+document.addEventListener('touchstart',e=>{if(window.scrollY<=0)ty=e.touches[0].clientY},{passive:true});
+document.addEventListener('touchmove',e=>{
+  if(ty===null)return;
+  const dy=e.touches[0].clientY-ty;
+  if(dy>0&&window.scrollY<=0){pull=Math.min(dy,90);pi.style.height=pull+'px';pi.textContent=pull>60?'松开刷新':'下拉刷新'}
+},{passive:true});
+document.addEventListener('touchend',()=>{
+  if(ty===null)return;
+  if(pull>60){pi.textContent='正在刷新…';refresh(true)}
+  setTimeout(()=>{pi.style.height='0';pull=0;ty=null},300);
+});
+document.addEventListener('visibilitychange',()=>{
+  if(!document.hidden&&Date.now()-(currentIntl()?currentIntl().ts||0:0)>5*60*1000)refresh(false);
+});
+setInterval(()=>{if(!document.hidden)refresh(false)},10*60*1000);
+
+initSelects();renderAll();refresh(false);
+</script>
+</body>
+</html>
