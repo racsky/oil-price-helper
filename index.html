@@ -131,6 +131,13 @@ input:focus{border-color:var(--brand)}
 .hrow .tagx{font-size:9px;color:var(--sub);border:1px solid var(--line);border-radius:5px;padding:1px 5px;margin-left:6px}
 .hrow .p{text-align:right}
 .hrow .p small{font-size:10px;margin-left:5px}
+.oil{cursor:pointer}
+.oil .arrow{font-size:9px;color:#AEB8C4;float:right}
+.chart-box{position:relative;touch-action:pan-y}
+.chart-tip{position:absolute;pointer-events:none;display:none;background:rgba(27,36,48,.94);color:#fff;font-size:10px;line-height:1.6;padding:6px 9px;border-radius:7px;white-space:nowrap;z-index:5;transform:translate(-50%,-100%);box-shadow:0 2px 8px rgba(0,0,0,.15)}
+.chart-tip b{font-weight:600}
+.chart-tip .tb{color:#8FC4F5}.chart-tip .tw{color:#F5C45E}
+.chart-hint{font-size:10px;color:var(--sub);text-align:center;margin-top:6px}
 </style>
   <link rel="manifest" href="./manifest.webmanifest">
 <script>if("serviceWorker" in navigator){navigator.serviceWorker.register("./sw.js").catch(()=>{})}</script>
@@ -187,19 +194,23 @@ input:focus{border-color:var(--brand)}
   <div class="card">
     <div class="card-t">国际原油 <span class="hint" id="intlSrc">数据源加载中</span></div>
     <div class="grid2">
-      <div class="oil"><div class="n">布伦特 Brent</div><div class="p" id="brentP">--</div><div class="c" id="brentC">--</div></div>
-      <div class="oil"><div class="n">WTI 原油</div><div class="p" id="wtiP">--</div><div class="c" id="wtiC">--</div></div>
+      <div class="oil" data-intl="brent"><div class="n">布伦特 Brent<span class="arrow">历史 ›</span></div><div class="p" id="brentP">--</div><div class="c" id="brentC">点击查看历史</div></div>
+      <div class="oil" data-intl="wti"><div class="n">WTI 原油<span class="arrow">历史 ›</span></div><div class="p" id="wtiP">--</div><div class="c" id="wtiC">点击查看历史</div></div>
     </div>
   </div>
 
   <div class="card">
-    <div class="card-t">近 30 日走势 <span class="hint">基于当前价模拟</span></div>
-    <div class="chart-wrap" id="chart"></div>
+    <div class="card-t">近 30 日走势 <span class="hint" id="chartSrc">历史数据加载中</span></div>
+    <div class="chart-box" id="chartBox">
+      <div class="chart-wrap" id="chart"></div>
+      <div class="chart-tip" id="chartTip"></div>
+    </div>
     <div class="legend">
       <span class="lg"><i style="background:#185FA5"></i>Brent</span>
       <span class="lg"><i style="background:#E5A33A"></i>WTI</span>
       <span style="margin-left:auto">单位 美元/桶</span>
     </div>
+    <div class="chart-hint" id="chartHint">手指按住折线可查看当天日期与价格</div>
   </div>
 
   <div class="card">
@@ -273,13 +284,13 @@ const $=id=>document.getElementById(id);
 
 const Store={
   _d:null,
-  fresh(){return {v:6,ledger:[],prices:{},priceHistory:[],baseline:null,lastAdjust:'2026-12-10',lastIntl:null,updated:0}},
+  fresh(){return {v:7,ledger:[],prices:{},priceHistory:[],intlHistory:[],baseline:null,lastAdjust:'2026-12-10',lastIntl:null,updated:0}},
   load(){
     if(this._d)return this._d;
     try{
       const raw=localStorage.getItem(KEY);
       const d=raw?JSON.parse(raw):this.fresh();
-      this._d=(!d.v||d.v<6)?this.migrate(d):Object.assign(this.fresh(),d);
+      this._d=(!d.v||d.v<7)?this.migrate(d):Object.assign(this.fresh(),d);
     }catch(e){this._d=this.fresh()}
     return this._d;
   },
@@ -289,6 +300,7 @@ const Store={
     n.prices=old.prices||{};n.baseline=(old.baseline&&old.baseline!==80)?old.baseline:null;
     n.lastIntl=old.lastIntl||null;n.updated=old.updated||0;
     n.priceHistory=old.priceHistory||[];
+    n.intlHistory=old.intlHistory||[];
     n.lastAdjust=old.lastAdjust||'2026-12-10';
     return n;
   },
@@ -300,14 +312,26 @@ const Store={
   priceOf(p){return this.load().prices[p]},
   setPrice(p,v){this.load().prices[p]=v;this.save()},
   history(){return this.load().priceHistory},
+  historyIntl(){return this.load().intlHistory||[]},
   addHistory(prov,oil,price,src){this.load().priceHistory.push({prov,oil,price:Number(price),date:todayStr(),src});this.save()},
   baseline(){return this.load().baseline},
   setBaseline(v){this.load().baseline=v;this.save()},
   lastAdjust(){return this.load().lastAdjust||'2026-12-10'},
   setLastAdjust(v){this.load().lastAdjust=v;this.save()},
-  setIntl(o){this.load().lastIntl=o;this.load().updated=Date.now();this.save()}
+  setIntl(o){
+    this.load().lastIntl=o;this.load().updated=Date.now();
+    const d=(o&&o.brent&&o.brent.t)?o.brent.t.slice(0,10):todayStr();
+    const arr=this.load().intlHistory;
+    const hit=arr.find(x=>x.date===d);
+    if(hit){hit.brent=o.brent.p;hit.wti=o.wti.p;hit.src='实时'}
+    else arr.push({date:d,brent:o.brent.p,wti:o.wti.p,src:'实时'});
+    arr.sort((a,b)=>a.date<b.date?-1:1);
+    if(arr.length>400)arr.splice(0,arr.length-400);
+    this.save();
+  },
+  setIntlHistory(list){this.load().intlHistory=list;this.save()}
 };
-const S={prov:'陕西',intl:null,loading:false,cy:new Date().getFullYear(),cm:new Date().getMonth(),day:null};
+const S={prov:'陕西',intl:null,loading:false,cy:new Date().getFullYear(),cm:new Date().getMonth(),day:null,chart:null,histLoading:false};
 
 function todayStr(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
 function toast(m){const t=$('toast');t.textContent=m;t.classList.add('show');clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove('show'),1800)}
@@ -327,6 +351,25 @@ function loadIntl(){
       try{
         const cl=window.v_hf_CL.split(','),br=window.v_hf_OIL.split(',');
         fin(true,{wti:{p:+cl[0],chg:+cl[1],prev:+cl[7],t:cl[12]+' '+cl[6]},brent:{p:+br[0],chg:+br[1],prev:+br[7],t:br[12]+' '+br[6]},src:'腾讯财经',ts:Date.now()});
+      }catch(e){fin(false,e)}
+    };
+    s.onerror=()=>fin(false,new Error('network'));
+    document.head.appendChild(s);
+  });
+}
+function loadSinaHist(sym){
+  return new Promise((resolve,reject)=>{
+    const old=$('sinascript');if(old)old.remove();
+    const s=document.createElement('script');s.id='sinascript';
+    s.src='https://stock2.finance.sina.com.cn/futures/api/jsonp.php/var%20t=/GlobalFuturesService.getGlobalFuturesDailyKLine?symbol='+sym+'&_='+Date.now();
+    let done=false;
+    const fin=(ok,val)=>{if(done)return;done=true;clearTimeout(timer);if(s.parentNode)s.remove();ok?resolve(val):reject(val)};
+    const timer=setTimeout(()=>fin(false,new Error('timeout')),12000);
+    s.onload=()=>{
+      try{
+        const arr=window.t;
+        if(!Array.isArray(arr)||!arr.length)return fin(false,new Error('empty'));
+        fin(true,arr.slice(-60).map(x=>({date:x.date,price:Number(x.close)})));
       }catch(e){fin(false,e)}
     };
     s.onerror=()=>fin(false,new Error('network'));
@@ -429,6 +472,27 @@ function openHistory(oil){
   $('sheetMask').classList.add('on');$('sheet').classList.add('on');
 }
 function closeHistory(){$('sheetMask').classList.remove('on');$('sheet').classList.remove('on')}
+function openIntlHistory(kind){
+  const key=kind==='brent'?'brent':'wti',name=kind==='brent'?'布伦特 Brent':'WTI 原油';
+  const all=Store.historyIntl().filter(x=>x[key]!=null).slice().sort((a,b)=>a.date<b.date?-1:1);
+  $('sheetTitle').textContent=name+' · 价格历史';
+  $('sheetSub').textContent=all.length?all.length+' 条真实日线记录':'暂无历史';
+  if(all.length<2){
+    $('sheetBody').innerHTML=`<div class="src-badge">历史数据加载中或暂不可用。程序会自动从新浪财经拉取真实日线，并在你每次刷新时留存快照。</div><div class="empty">稍后再试，或回到行情页下拉刷新</div>`;
+    $('sheetMask').classList.add('on');$('sheet').classList.add('on');return;
+  }
+  const list=all.slice(-30),W=340,H=130,pad=14;
+  const ps=list.map(x=>x[key]),min=Math.min(...ps)-1,max=Math.max(...ps)+1;
+  const X=i=>pad+i*(W-2*pad)/(list.length-1),Y=v=>H-pad-(v-min)/(max-min)*(H-2*pad);
+  const pts=list.map((x,i)=>`${X(i).toFixed(1)},${Y(x[key]).toFixed(1)}`).join(' ');
+  const dots=list.map((x,i)=>`<circle cx="${X(i).toFixed(1)}" cy="${Y(x[key]).toFixed(1)}" r="2.5" fill="#185FA5"/>`).join('');
+  let html=`<div class="src-badge real">真实历史数据 · 新浪财经日线收盘价</div>`;
+  html+=`<svg class="hchart" viewBox="0 0 360 130"><polyline points="${pts}" fill="none" stroke="#185FA5" stroke-width="2" stroke-linejoin="round"/>${dots}<text x="${pad}" y="126" font-size="9" fill="#9AA4B0">${list[0].date.slice(5)}</text><text x="${W-pad}" y="126" font-size="9" fill="#9AA4B0" text-anchor="end">${list[list.length-1].date.slice(5)}</text></svg>`;
+  const rev=list.slice().reverse();
+  html+=rev.map((x,i)=>{const prev=rev[i+1],d=prev?x[key]-prev[key]:0;return `<div class="hrow"><div><span class="d">${x.date}</span><span class="tagx">${x.src||'日线'}</span></div><div class="p">${money(x[key])} <small class="${cls(d)}">${prev?(d>0?'+':'')+d.toFixed(2):'—'}</small></div></div>`}).join('');
+  $('sheetBody').innerHTML=html;
+  $('sheetMask').classList.add('on');$('sheet').classList.add('on');
+}
 function renderAdvice(){
   const f=forecast(),d=currentIntl(),s=f.s;
   const M={unknown:{tag:'待校准',big:'先校准基准价',desc:'去「行情」页填上上轮调价日的布伦特价格，才能给出加油建议。'},
@@ -463,15 +527,87 @@ function renderIntl(){
     $(el).className='c '+cls(o.chg);
   };
   set('brentP',d&&d.brent,'brentC');set('wtiP',d&&d.wti,'wtiC');
+  if(!$('chart').dataset.bound){
+    document.querySelectorAll('[data-intl]').forEach(el=>el.onclick=()=>openIntlHistory(el.dataset.intl));
+    $('chart').dataset.bound='1';
+  }
 }
+const CHART_W=340,CHART_H=148,CHART_PAD=10;
 function gen(seed,base,n){let s=seed,a=[];for(let i=0;i<n;i++){s=(s*9301+49297)%233280;a.push(base+Math.sin(i/3.4)*1.5+(s/233280-.5)*2.2)}a[n-1]=base;return a}
-function renderChart(){
+function buildChartData(){
+  const hist=Store.historyIntl();
+  if(hist&&hist.length>=2)return {list:hist.slice(-30),real:true};
   const d=currentIntl(),bp=d?d.brent.p:(Store.baseline()||BASE['92#']*10),wp=d?d.wti.p:(bp*0.92);
-  const A=gen(7,bp,30),B=gen(19,wp,30),all=A.concat(B),min=Math.min(...all)-1.2,max=Math.max(...all)+1.2;
-  const W=340,H=148,pad=10;
-  const pts=a=>a.map((v,i)=>`${(pad+i*(W-2*pad)/(a.length-1)).toFixed(1)},${(H-pad-(v-min)/(max-min)*(H-2*pad)).toFixed(1)}`).join(' ');
+  const today=new Date(),A=gen(7,bp,30),B=gen(19,wp,30);
+  const list=A.map((v,i)=>{const dt=new Date(today);dt.setDate(dt.getDate()-(29-i));return {date:dt.getFullYear()+'-'+String(dt.getMonth()+1).padStart(2,'0')+'-'+String(dt.getDate()).padStart(2,'0'),brent:v,wti:B[i]}});
+  return {list,real:false};
+}
+function renderChart(){
+  const c=buildChartData(),list=c.list,n=list.length;
+  const all=list.flatMap(x=>[x.brent,x.wti]),min=Math.min(...all)-1.2,max=Math.max(...all)+1.2;
+  const W=CHART_W,H=CHART_H,pad=CHART_PAD;
+  const X=i=>pad+i*(W-2*pad)/(n-1);
+  const Y=v=>H-pad-(v-min)/(max-min)*(H-2*pad);
+  const pts=key=>list.map((x,i)=>`${X(i).toFixed(1)},${Y(x[key]).toFixed(1)}`).join(' ');
   const grid=[0,1,2].map(i=>{const y=pad+i*(H-2*pad)/2,v=(max-(max-min)*i/2).toFixed(0);return `<line x1="${pad}" y1="${y}" x2="${W-pad}" y2="${y}" stroke="#E6EAF0"/><text x="${W-pad+2}" y="${y+3}" font-size="9" fill="#9AA4B0">${v}</text>`}).join('');
-  $('chart').innerHTML=`<svg viewBox="0 0 360 148" width="100%" style="display:block">${grid}<polyline points="${pts(A)}" fill="none" stroke="#185FA5" stroke-width="2" stroke-linejoin="round"/><polyline points="${pts(B)}" fill="none" stroke="#E5A33A" stroke-width="2" stroke-linejoin="round"/><text x="${pad}" y="${H-1}" font-size="9" fill="#9AA4B0">30天前</text><text x="${W/2}" y="${H-1}" font-size="9" fill="#9AA4B0" text-anchor="middle">15天前</text><text x="${W-pad}" y="${H-1}" font-size="9" fill="#9AA4B0" text-anchor="end">今天</text></svg>`;
+  const l0=list[0].date.slice(5),lm=list[Math.floor((n-1)/2)].date.slice(5),l1=list[n-1].date.slice(5);
+  $('chart').innerHTML=`<svg viewBox="0 0 360 148" width="100%" style="display:block">${grid}
+    <polyline points="${pts('brent')}" fill="none" stroke="#185FA5" stroke-width="2" stroke-linejoin="round"/>
+    <polyline points="${pts('wti')}" fill="none" stroke="#E5A33A" stroke-width="2" stroke-linejoin="round"/>
+    <line id="crossV" x1="0" y1="${pad}" x2="0" y2="${H-pad}" stroke="#9AA4B0" stroke-width="1" stroke-dasharray="3 3" style="display:none"/>
+    <circle id="dotB" r="4" fill="#185FA5" stroke="#fff" stroke-width="1.5" style="display:none"/>
+    <circle id="dotW" r="4" fill="#E5A33A" stroke="#fff" stroke-width="1.5" style="display:none"/>
+    <text x="${pad}" y="${H-1}" font-size="9" fill="#9AA4B0">${l0}</text>
+    <text x="${W/2}" y="${H-1}" font-size="9" fill="#9AA4B0" text-anchor="middle">${lm}</text>
+    <text x="${W-pad}" y="${H-1}" font-size="9" fill="#9AA4B0" text-anchor="end">${l1}</text>
+  </svg>`;
+  S.chart={list,X,Y,W,H,pad,real:c.real};
+  $('chartSrc').textContent=c.real?'真实历史 · 新浪财经':'模拟数据 · 待加载真实历史';
+  $('chartHint').textContent=c.real?'手指按住折线可查看当天日期与价格':'模拟走势示意，按住折线可查看日期；接入真实历史后自动替换';
+  bindChartTouch();
+}
+function bindChartTouch(){
+  const box=$('chartBox'),tip=$('chartTip');if(!S.chart)return;
+  const show=clientX=>{
+    const {list,X,Y,W,real}=S.chart;
+    const rect=$('chart').getBoundingClientRect();
+    const rx=(clientX-rect.left)/rect.width*360;
+    if(rx<X(0)-8||rx>X(list.length-1)+8){hide();return}
+    let i=Math.round((rx-X(0))/(X(list.length-1)-X(0))*(list.length-1));
+    i=Math.max(0,Math.min(list.length-1,i));
+    const x=X(i),row=list[i];
+    const cv=$('crossV'),dB=$('dotB'),dW=$('dotW');
+    if(cv){cv.style.display='';cv.setAttribute('x1',x);cv.setAttribute('x2',x)}
+    if(dB){dB.style.display='';dB.setAttribute('cx',x);dB.setAttribute('cy',Y(row.brent))}
+    if(dW){dW.style.display='';dW.setAttribute('cx',x);dW.setAttribute('cy',Y(row.wti))}
+    tip.innerHTML=`<b>${row.date}</b><br><span class="tb">Brent ${money(row.brent)}</span>　<span class="tw">WTI ${money(row.wti)}</span>`+(real?'':'　<span style="color:#B9C2CC">(模拟)</span>');
+    tip.style.display='block';
+    const px=x/360*rect.width;
+    tip.style.left=Math.max(60,Math.min(rect.width-60,px))+'px';
+    tip.style.top=Math.max(38,Y(row.brent)/148*rect.height-8)+'px';
+  };
+  const hide=()=>{tip.style.display='none';['crossV','dotB','dotW'].forEach(id=>{const e=$(id);if(e)e.style.display='none'})};
+  box.ontouchstart=e=>show(e.touches[0].clientX);
+  box.ontouchmove=e=>{e.preventDefault();show(e.touches[0].clientX)};
+  box.ontouchend=()=>setTimeout(hide,1600);
+  box.onmousemove=e=>show(e.clientX);
+  box.onmouseleave=hide;
+}
+async function loadIntlHistory(){
+  if(S.histLoading)return;
+  S.histLoading=true;
+  $('chartSrc').textContent='真实历史加载中…';
+  try{
+    const a=await loadSinaHist('CL');
+    const b=await loadSinaHist('OIL');
+    const map={};
+    a.forEach(x=>{map[x.date]=map[x.date]||{};map[x.date].wti=x.price});
+    b.forEach(x=>{map[x.date]=map[x.date]||{};map[x.date].brent=x.price});
+    const list=Object.keys(map).filter(d=>map[d].brent!=null&&map[d].wti!=null).sort().map(d=>({date:d,brent:map[d].brent,wti:map[d].wti,src:'新浪财经'}));
+    if(list.length>=2){Store.setIntlHistory(list);renderChart();toast('历史走势已更新 '+list.length+' 天')}
+    else $('chartSrc').textContent='历史数据暂不可用';
+  }catch(e){$('chartSrc').textContent='历史数据暂不可用';}
+  S.histLoading=false;
 }
 function renderCalendar(){
   const y=S.cy,m=S.cm,first=new Date(y,m,1).getDay(),days=new Date(y,m+1,0).getDate();
@@ -520,6 +656,7 @@ async function refresh(manual){
     toast(S.intl?'网络不可用，显示缓存行情':'行情获取失败，显示估算值');
   }
   S.loading=false;renderAll();
+  if(manual)loadIntlHistory();
 }
 
 $('addRec').onclick=()=>{
@@ -579,7 +716,7 @@ document.addEventListener('visibilitychange',()=>{
 });
 setInterval(()=>{if(!document.hidden)refresh(false)},10*60*1000);
 
-initSelects();renderAll();refresh(false);
+initSelects();renderAll();refresh(false);loadIntlHistory();
 </script>
 </body>
 </html>
