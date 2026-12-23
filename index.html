@@ -145,7 +145,8 @@ input:focus{border-color:var(--brand)}
 .exp-btn:active{background:#CEE4F7}
 .exp-area{width:100%;height:170px;border:1px solid var(--line);border-radius:9px;padding:10px;font-size:11px;font-family:monospace;color:var(--ink);background:#F7F9FB;resize:vertical;line-height:1.5;outline:none}
 .exp-btns{margin-top:12px}
-.exp-btns .btn{margin-top:0}
+.exp-btns .btn{margin-top:9px}
+.exp-btns .btn:first-child{margin-top:0}
 </style>
   <link rel="manifest" href="./manifest.webmanifest">
 <script>if("serviceWorker" in navigator){navigator.serviceWorker.register("./sw.js").catch(()=>{})}</script>
@@ -757,16 +758,34 @@ function buildCSV(){
   });
   return {text:head.map(cell).join(',')+'\r\n'+rows.join('\r\n'),count:all.length};
 }
+function csvFile(c){
+  const name='加油明细_'+todayStr()+'.csv';
+  return new File(['\ufeff'+c.text],name,{type:'application/csv'});
+}
+function canShareFile(c){
+  try{return !!(navigator.canShare&&navigator.share&&navigator.canShare({files:[csvFile(c)]}))}catch(e){return false}
+}
 function openExport(){
   const c=buildCSV();
   if(!c){toast('还没有可导出的记录');return}
   const esc=c.text.replace(/&/g,'&amp;').replace(/</g,'&lt;');
+  const shareOk=canShareFile(c);
   $('sheetTitle').textContent='导出加油明细';
   $('sheetSub').textContent='共 '+c.count+' 条记录';
-  $('sheetBody').innerHTML=`<div class="src-badge">手机浏览器多不支持直接下载文件，请用「复制全部」，再粘贴到备忘录 / 微信 / WPS 保存。若复制按钮无效，可长按下方文本框手动全选复制。</div>
+  const tip=shareOk
+    ?'点「保存到手机」，在弹出菜单里选「保存到文件 / 网盘」即可生成 CSV 文件；也可直接复制。'
+    :'当前浏览器不支持直接保存文件，请用「复制全部」粘贴到备忘录 / 微信 / WPS 保存；若按钮无效可长按文本框全选复制。';
+  $('sheetBody').innerHTML=`<div class="src-badge">${tip}</div>
     <textarea class="exp-area" id="expArea" readonly>${esc}</textarea>
-    <div class="exp-btns"><button class="btn" id="expCopy">复制全部</button></div>
+    <div class="exp-btns">${shareOk?'<button class="btn" id="expShare">保存到手机（CSV 文件）</button>':''}<button class="btn${shareOk?' ghost':''}" id="expCopy" style="${shareOk?'margin-top:0;border-color:var(--brand);color:var(--brand)':''}">复制全部</button></div>
     <div class="note">复制的内容为 CSV 表格格式，可直接粘贴到 Excel / WPS。数据仅存本机，导出不上传。</div>`;
+  if(shareOk)$('expShare').onclick=async()=>{
+    const name='加油明细_'+todayStr()+'.csv';
+    try{
+      await navigator.share({files:[csvFile(c)],title:name});
+      toast('已调起系统分享，选「保存到文件」');
+    }catch(e){if(e&&e.name!=='AbortError')toast('分享失败，请用复制全部')}
+  };
   $('expCopy').onclick=async()=>{
     let ok=false;
     try{if(navigator.clipboard&&navigator.clipboard.writeText){await navigator.clipboard.writeText(c.text);ok=true}}catch(e){}
