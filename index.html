@@ -143,6 +143,9 @@ input:focus{border-color:var(--brand)}
 .oil-chip.on{background:var(--brand-l);border-color:var(--brand);color:var(--brand);font-weight:600}
 .exp-btn{border:1px solid var(--brand);background:var(--brand-l);color:var(--brand);border-radius:7px;padding:3px 9px;font-size:10px;cursor:pointer;font-weight:500}
 .exp-btn:active{background:#CEE4F7}
+.exp-area{width:100%;height:170px;border:1px solid var(--line);border-radius:9px;padding:10px;font-size:11px;font-family:monospace;color:var(--ink);background:#F7F9FB;resize:vertical;line-height:1.5;outline:none}
+.exp-btns{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:12px}
+.exp-btns .btn{margin-top:0}
 </style>
   <link rel="manifest" href="./manifest.webmanifest">
 <script>if("serviceWorker" in navigator){navigator.serviceWorker.register("./sw.js").catch(()=>{})}</script>
@@ -743,25 +746,46 @@ $('saveAdjust').onclick=()=>{
   $('cyclePreview').textContent=fmtMD(ci.start)+' 起算 → '+fmtMD(ci.end)+' 24:00 窗口，今天第 '+ci.idx+' 个工作日';
   renderAll();toast('调价日已校准');
 };
-function exportCSV(){
+function buildCSV(){
   const all=Store.ledger();
-  if(!all.length){toast('还没有可导出的记录');return}
+  if(!all.length)return null;
   const cell=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"';
   const head=['日期','油号','油站品牌','加油量(L)','单价(元/L)','金额(元)','里程(km)','按建议操作','省下(元)'];
   const rows=all.slice().sort((a,b)=>a.date<b.date?-1:1).map(x=>{
     const oil=x.oil||guessOil(x.price),amt=x.liter*x.price,saved=x.follow?Math.abs(x.delta||0)*x.liter:0;
     return [x.date,oil,x.brand||'其他',x.liter,money(x.price),money(amt),x.odo||'',x.follow?'是':'否',money(saved)].map(cell).join(',');
   });
-  const csv='\ufeff'+head.map(cell).join(',')+'\r\n'+rows.join('\r\n');
-  const blob=new Blob([csv],{type:'text/csv;charset=utf-8'});
-  const url=URL.createObjectURL(blob);
+  return {text:head.map(cell).join(',')+'\r\n'+rows.join('\r\n'),count:all.length};
+}
+function downloadCSV(){
+  const c=buildCSV();if(!c)return;
+  const url=URL.createObjectURL(new Blob(['\ufeff'+c.text],{type:'text/csv;charset=utf-8'}));
   const a=document.createElement('a');
   a.href=url;a.download='加油明细_'+todayStr()+'.csv';
   document.body.appendChild(a);a.click();
-  setTimeout(()=>{document.body.removeChild(a);URL.revokeObjectURL(url)},1000);
-  toast('已导出 '+all.length+' 条记录');
+  setTimeout(()=>{document.body.removeChild(a);URL.revokeObjectURL(url)},1500);
+  toast('已发起下载，请查看浏览器下载记录');
 }
-$('exportBtn').onclick=exportCSV;
+function openExport(){
+  const c=buildCSV();
+  if(!c){toast('还没有可导出的记录');return}
+  const esc=c.text.replace(/&/g,'&amp;').replace(/</g,'&lt;');
+  $('sheetTitle').textContent='导出加油明细';
+  $('sheetSub').textContent='共 '+c.count+' 条记录';
+  $('sheetBody').innerHTML=`<div class="src-badge">部分手机浏览器不支持自动下载文件。可先点「下载 CSV 文件」，若没反应或找不到文件，就用「复制全部」把内容粘贴到备忘录/微信保存。</div>
+    <textarea class="exp-area" id="expArea" readonly>${esc}</textarea>
+    <div class="exp-btns"><button class="btn" id="expCopy">复制全部</button><button class="btn ghost" id="expDl" style="margin-top:0;border-color:var(--brand);color:var(--brand)">下载 CSV 文件</button></div>
+    <div class="note">复制的内容可直接粘贴到 Excel / WPS 或备忘录。数据仅存本机，导出不上传。</div>`;
+  $('expCopy').onclick=async()=>{
+    let ok=false;
+    try{if(navigator.clipboard&&navigator.clipboard.writeText){await navigator.clipboard.writeText(c.text);ok=true}}catch(e){}
+    if(!ok){const t=$('expArea');t.focus();t.select();try{t.setSelectionRange(0,999999)}catch(e){}try{ok=document.execCommand('copy')}catch(e){}}
+    toast(ok?'已复制全部，可粘贴保存':'复制失败，请长按文本框全选复制');
+  };
+  $('expDl').onclick=downloadCSV;
+  $('sheetMask').classList.add('on');$('sheet').classList.add('on');
+}
+$('exportBtn').onclick=openExport;
 $('clearFilter').onclick=()=>{S.day=null;renderCalendar();renderLedger()};
 $('sheetClose').onclick=closeHistory;
 $('sheetMask').onclick=closeHistory;
